@@ -1,3 +1,6 @@
+export type Part = { type: 'text'; text: string } | { type: 'emoji'; name: string; url: string }
+export type Media = { url: string; width?: number; height?: number }
+
 /** One notification, as shown on the device. */
 export type Notice = {
   id: string
@@ -6,6 +9,10 @@ export type Notice = {
   body: string
   /** Epoch ms */
   time: number
+  /** Only from Discord RPC. Windows notifications carry plain text. */
+  parts?: Part[]
+  images?: Media[]
+  avatar?: string
 }
 
 export type ViewState = {

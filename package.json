@@ -1,7 +1,7 @@
 {
   "name": "discord-notifications",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.1",
   "type": "module",
   "scripts": {
     "dev": "deskthing dev --vite",
@@ -11,6 +11,9 @@
     "test": "node --experimental-strip-types --no-warnings --test test/*.test.ts",
     "test:e2e": "node scripts/e2e.mjs",
     "toast": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/send-toast.ps1",
+    "rpc:check": "node scripts/rpc-probe.mjs --check",
+    "rpc:probe": "node scripts/rpc-probe.mjs",
+    "webhook": "node scripts/webhook-test.mjs",
     "listen": "powershell -NoProfile -ExecutionPolicy Bypass -File deskthing/bin/toast-listener.ps1"
   },
   "dependencies": {

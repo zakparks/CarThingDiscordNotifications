@@ -145,7 +145,8 @@ export class Session {
 
   private push() {
     if (!this.onScreen) return
-    const mask = (n: Notice): Notice => (this.config.hideText ? { ...n, body: 'New message' } : n)
+    const mask = (n: Notice): Notice => 
+      this.config.hideText ? { ...n, body: 'New message', parts: undefined, images: undefined } : n
     this.deps.send({
       items: this.items.map(mask),
       popup: this.popup && mask(this.popup),

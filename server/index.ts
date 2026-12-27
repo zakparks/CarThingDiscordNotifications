@@ -7,14 +7,16 @@ import {
   type AppSettings,
   type SettingOption
 } from '@deskthing/types'
+import manifest from '../deskthing/manifest.json'
 import { APP_LIST, CLEAR, DISMISS, HELLO, STATE, TEST } from '../shared/types.ts'
 import { Session, STAY, type Config } from './session.ts'
+import { startDiscordRpc } from './discordRpc.ts'
 import { startToastSource } from './toastSource.ts'
 
 type Message = { type: string; request?: string; payload?: unknown }
 const DeskThing = createDeskThing<Message, Message>()
 
-const SELF = 'discord-notifications'
+const SELF = manifest.id
 const here = path.dirname(fileURLToPath(import.meta.url))
 const SCRIPT = path.join('bin', 'toast-listener.ps1')
 const SCRIPT_PATHS = [
@@ -85,6 +87,10 @@ function readConfig(s: AppSettings | null | undefined): Config & { apps: string 
 
 let session: Session | null = null
 let stopSource: (() => void) | null = null
+let stopRpc: (() => void) | null = null
+/** While true, Discord itself sends us messages, so its Windows notifications are duplicates */
+let rpcLive = false
+let toastProblem: string | null = null
 let watchedApps = ''
 let knownViews = ''
 
@@ -100,17 +106,39 @@ function switchView(name: string) {
   })
 }
 
+/** After an update, a page that was already open keeps running the old code. Leaving and returning reloads it. */
+let reloadedAt = 0
+function reloadIfOld(version: unknown): boolean {
+  if (version === manifest.version) return false
+  if (Date.now() - reloadedAt > 30000) {
+    reloadedAt = Date.now()
+    console.log(`Reloading the device page: it runs ${version ?? 'an old version'}, not ${manifest.version}`)
+    switchView('dashboard')
+    setTimeout(() => switchView(SELF), 700)
+  }
+  return true
+}
+
 function watch(apps: string) {
   if (apps === watchedApps) return
   watchedApps = apps
   stopSource?.()
   stopSource = startToastSource(SCRIPT_PATHS, apps, {
-    onNotice: (notice, existing) => session?.add(notice, existing),
+    onNotice: (notice, existing) => {
+      if (rpcLive && notice.app.toLowerCase().includes('discord')) return
+      session?.add(notice, existing)
+    },
     onProblem: (problem) => {
       if (problem) console.warn(problem)
-      session?.setProblem(problem)
+      toastProblem = problem
+      showProblem()
     }
   })
+}
+
+/** Windows notifications are only the backup while RPC works, so their problems can wait. */
+function showProblem() {
+  session?.setProblem(rpcLive ? null : toastProblem)
 }
 
 function sendTest() {
@@ -133,14 +161,25 @@ const start = async () => {
     send: (payload) => DeskThing.send({ type: STATE, payload })
   })
   DeskThing.initActions([
-    { id: 'dismiss', name: 'Dismiss pop-up', version: '0.1.0', enabled: true },
-    { id: 'clear', name: 'Clear messages', version: '0.1.0', enabled: true },
-    { id: 'test', name: 'Send test pop-up', version: '0.1.0', enabled: true }
+    { id: 'dismiss', name: 'Dismiss pop-up', version: manifest.version, enabled: true, icon: SELF },
+    { id: 'clear', name: 'Clear messages', version: manifest.version, enabled: true, icon: SELF },
+    { id: 'test', name: 'Send test pop-up', version: manifest.version, enabled: true, icon: SELF }
   ])
   watch(config.apps)
+  stopRpc = startDiscordRpc({
+    onNotice: (notice) => session?.add(notice),
+    onLive: (live) => {
+      rpcLive = live
+      showProblem()
+    },
+    log: (message) => console.log(`Discord RPC: ${message}`)
+  })
 }
 
 function shutdown() {
+  stopRpc?.()
+  stopRpc = null
+  rpcLive = false
   stopSource?.()
   session?.stop()
   stopSource = null
@@ -171,6 +210,7 @@ DeskThing.on(DESKTHING_EVENTS.ACTION, (e) => {
 })
 
 DeskThing.on(HELLO, (e) => {
+  if (reloadIfOld(((e as Message).payload as { version?: string } | undefined)?.version)) return
   session?.hello()
   if ((e as Message).request === 'fresh') session?.resend()
 })

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createDeskThing } from '@deskthing/client'
+import manifest from '../deskthing/manifest.json'
 import {
   APP_LIST, CLEAR, DISMISS, HELLO, HELLO_INTERVAL_MS, STATE, TEST,
   type Notice, type ViewState
@@ -17,15 +18,42 @@ function ago(time: number, now: number) {
   return `${Math.floor(min / 1440)}d`
 }
 
-function Popup({ notice, queued }: { notice: Notice; queued: number }) {
+/** The Car Thing has no internet access, so DeskThing on the PC fetches images for it. */
+const viaPc = (url: string) => `/proxy/v1?url=${encodeURIComponent(url)}`
+
+function Picture({ src, className, alt = '' }: { src: string; className: string; alt?: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return alt ? <>{alt}</> : null
+  return <img className={className} src={viaPc(src)} alt={alt} onError={() => setFailed(true)} />
+}
+
+function Body({ notice }: { notice: Notice }) {
+  if (!notice.parts) return <>{notice.body}</>
   return (
-    <button className="popup" onClick={() => send(DISMISS)}>
-      <span className="popup-app">
-        {notice.app}
+    <>
+      {notice.parts.map((p, i) =>
+        p.type === 'text' ? p.text : <Picture key={i} className="emoji" src={p.url} alt={`:${p.name}:`} />
+      )}
+    </>
+  )
+}
+
+function Popup({ notice, queued }: { notice: Notice; queued: number }) {
+  const images = notice.images ?? []
+  return (
+    <button className={images.length ? 'popup with-image' : 'popup'} onClick={() => send(DISMISS)}>
+      <span className="popup-head">
+        {notice.avatar && <Picture className="avatar" src={notice.avatar} />}
+        <span className="popup-title">{notice.title}</span>
         {queued > 0 && <span className="queued">{queued} more</span>}
       </span>
-      <span className="popup-title">{notice.title}</span>
-      <span className="popup-body">{notice.body}</span>
+      {notice.body && <span className="popup-body"><Body notice={notice} /></span>}
+      {images.length > 0 && (
+        <span className="popup-images">
+          {images.slice(0, 2).map((m) => <Picture key={m.url} className="popup-image" src={m.url} alt="Image unavailable" />)}
+          {images.length > 2 && <span className="queued">+{images.length - 2}</span>}
+        </span>
+      )}
     </button>
   )
 }
@@ -41,9 +69,10 @@ export default function App() {
       setState((m as Message).payload)
       setNow(Date.now())
     })
-    send(HELLO, { request: 'fresh' })
+    const payload = { version: manifest.version }
+    send(HELLO, { request: 'fresh', payload })
     const beat = setInterval(() => {
-      send(HELLO)
+      send(HELLO, { payload })
       setNow(Date.now())
     }, HELLO_INTERVAL_MS)
     DeskThing.getApps().then((apps) => {
@@ -109,11 +138,15 @@ export default function App() {
           <div className="list" ref={list}>
             {state.items.map((n) => (
               <div className="row" key={n.id}>
-                <div className="row-head">
-                  <span className="row-title">{n.title}</span>
-                  <span className="row-time">{ago(n.time, now)}</span>
+                {n.avatar && <Picture className="avatar" src={n.avatar} />}
+                <div className="row-text">
+                  <div className="row-head">
+                    <span className="row-title">{n.title}</span>
+                    <span className="row-time">{ago(n.time, now)}</span>
+                  </div>
+                  <div className="row-body">{n.body || !n.images?.length ? <Body notice={n} /> : 'Sent an image'}</div>
                 </div>
-                <div className="row-body">{n.body}</div>
+                {n.images?.[0] && <Picture className="thumb" src={n.images[0].url} />}
               </div>
             ))}
           </div>

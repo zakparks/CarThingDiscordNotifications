@@ -3,6 +3,7 @@
 // Usage: npm run build && npm run test:e2e
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 
@@ -13,6 +14,7 @@ const worker = new Worker(file, {
 const t0 = Date.now()
 const log = (...a) => console.log(`${String(Date.now() - t0).padStart(6)}ms`, ...a)
 const toApp = (payload) => worker.postMessage({ type: 'data', payload })
+const { version } = JSON.parse(readFileSync('dist/manifest.json', 'utf8'))
 const views = []
 let settings
 let last = null
@@ -38,8 +40,8 @@ worker.on('message', (m) => {
       if (view === 'discord-notifications') {
         toApp({ type: 'client_status', request: 'opened', payload: {} })
         setTimeout(() => {
-          toApp({ type: 'hello', request: 'fresh' })
-          beat = setInterval(() => toApp({ type: 'hello' }), 4000)
+          toApp({ type: 'hello', request: 'fresh', payload: { version } })
+          beat = setInterval(() => toApp({ type: 'hello', payload: { version } }), 4000)
         }, 800)
       } else toApp({ type: 'client_status', request: 'closed', payload: {} })
     } else if (p.type === 'state') {
@@ -70,6 +72,12 @@ try {
   assert.equal(last.popup.body, body)
   await until('return to previous view', () => views.length === 2)
   assert.deepEqual(views, ['discord-notifications', 'audio'])
+
+  // A page left open across an update sends no version, or an older one, and must be reloaded.
+  views.length = 0
+  toApp({ type: 'hello' })
+  await until('old page to be reloaded', () => views.length === 2)
+  assert.deepEqual(views, ['dashboard', 'discord-notifications'])
   log('PASS')
 } catch (e) {
   console.error('FAIL', e.message)
@@ -78,4 +86,5 @@ try {
   clearInterval(beat)
   // Terminate without STOP: the listener must notice on its own and exit.
   await worker.terminate()
+  process.exit() // The simulated device may still have timers running
 }
