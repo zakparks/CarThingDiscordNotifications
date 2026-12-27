@@ -1,0 +1,31 @@
+/** One notification, as shown on the device. */
+export type Notice = {
+  id: string
+  app: string
+  title: string
+  body: string
+  /** Epoch ms */
+  time: number
+}
+
+export type ViewState = {
+  items: Notice[]
+  /** The notification currently popped up, if any */
+  popup: Notice | null
+  /** How many more pop-ups are waiting */
+  queued: number
+  /** Problem with the Windows listener, in words the user can act on */
+  problem: string | null
+}
+
+/** Message types, device -> server */
+export const HELLO = 'hello'
+export const DISMISS = 'dismiss'
+export const CLEAR = 'clear'
+export const TEST = 'test'
+export const APP_LIST = 'app-list'
+/** Message type, server -> device */
+export const STATE = 'state'
+
+/** The device repeats HELLO this often so the server knows our app is on screen */
+export const HELLO_INTERVAL_MS = 4000

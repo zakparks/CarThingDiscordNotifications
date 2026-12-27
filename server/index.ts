@@ -1,0 +1,192 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createDeskThing } from '@deskthing/server'
+import {
+  DESKTHING_EVENTS,
+  SETTING_TYPES,
+  type AppSettings,
+  type SettingOption
+} from '@deskthing/types'
+import { APP_LIST, CLEAR, DISMISS, HELLO, STATE, TEST } from '../shared/types.ts'
+import { Session, STAY, type Config } from './session.ts'
+import { startToastSource } from './toastSource.ts'
+
+type Message = { type: string; request?: string; payload?: unknown }
+const DeskThing = createDeskThing<Message, Message>()
+
+const SELF = 'discord-notifications'
+const here = path.dirname(fileURLToPath(import.meta.url))
+const SCRIPT = path.join('bin', 'toast-listener.ps1')
+const SCRIPT_PATHS = [
+  path.join(here, '..', SCRIPT), // installed: <app>/server/index.js
+  path.join(process.cwd(), 'deskthing', SCRIPT) // `npm run dev`
+]
+
+const BUILT_IN_VIEWS: SettingOption[] = [
+  { label: 'Stay on Discord Notifications', value: STAY },
+  { label: 'Dashboard', value: 'dashboard' },
+  { label: 'Now Playing', value: 'nowplaying' },
+  { label: 'Clock', value: 'clock' },
+  { label: 'Local Audio', value: 'audio' }
+]
+
+const SETTINGS: AppSettings = {
+  popups: {
+    id: 'popups',
+    type: SETTING_TYPES.BOOLEAN,
+    label: 'Pop up new messages',
+    description: 'Switch the Car Thing to the message when one arrives. Off: messages are only listed.',
+    value: true
+  },
+  popupSeconds: {
+    id: 'popupSeconds',
+    type: SETTING_TYPES.RANGE,
+    label: 'Seconds on screen',
+    value: 8,
+    min: 3,
+    max: 30,
+    step: 1
+  },
+  returnTo: {
+    id: 'returnTo',
+    type: SETTING_TYPES.SELECT,
+    label: 'After a pop-up, go to',
+    description: "DeskThing doesn't tell apps what was on screen before, so pick the view you normally use.",
+    value: 'audio',
+    options: BUILT_IN_VIEWS
+  },
+  hideText: {
+    id: 'hideText',
+    type: SETTING_TYPES.BOOLEAN,
+    label: 'Hide message text',
+    description: 'Show who it is from, but not what it says.',
+    value: false
+  },
+  apps: {
+    id: 'apps',
+    type: SETTING_TYPES.STRING,
+    label: 'Windows apps to show',
+    description: 'App names as Windows notifications show them, separated by commas.',
+    value: 'Discord'
+  }
+}
+
+function readConfig(s: AppSettings | null | undefined): Config & { apps: string } {
+  const get = <T>(id: string): T => (s?.[id]?.value ?? SETTINGS[id].value) as T
+  const seconds = Number(get('popupSeconds'))
+  return {
+    popups: Boolean(get('popups')),
+    popupSeconds: Number.isFinite(seconds) ? Math.min(30, Math.max(3, seconds)) : 8,
+    returnTo: get<string>('returnTo') || STAY,
+    hideText: Boolean(get('hideText')),
+    apps: get<string>('apps').trim() || 'Discord'
+  }
+}
+
+let session: Session | null = null
+let stopSource: (() => void) | null = null
+let watchedApps = ''
+let knownViews = ''
+
+/** Addresses the device's shell rather than our page. Its CONFIG handler merges this into its preferences. */
+function switchView(name: string) {
+  DeskThing.send({
+    app: 'client',
+    type: 'configuration',
+    request: 'set',
+    payload: {
+      currentView: { name, enabled: true, running: true, timeStarted: 0, prefIndex: 0 }
+    }
+  })
+}
+
+function watch(apps: string) {
+  if (apps === watchedApps) return
+  watchedApps = apps
+  stopSource?.()
+  stopSource = startToastSource(SCRIPT_PATHS, apps, {
+    onNotice: (notice, existing) => session?.add(notice, existing),
+    onProblem: (problem) => {
+      if (problem) console.warn(problem)
+      session?.setProblem(problem)
+    }
+  })
+}
+
+function sendTest() {
+  session?.add({
+    id: `test-${Date.now()}`,
+    app: 'Discord',
+    title: 'Test message (#general)',
+    body: 'If you can read this on the Car Thing, pop-ups work.',
+    time: Date.now()
+  })
+}
+
+const start = async () => {
+  shutdown()
+  await DeskThing.initSettings(SETTINGS)
+  const config = readConfig(await DeskThing.getSettings())
+  session = new Session(config, {
+    self: SELF,
+    switchView,
+    send: (payload) => DeskThing.send({ type: STATE, payload })
+  })
+  DeskThing.initActions([
+    { id: 'dismiss', name: 'Dismiss pop-up', version: '0.1.0', enabled: true },
+    { id: 'clear', name: 'Clear messages', version: '0.1.0', enabled: true },
+    { id: 'test', name: 'Send test pop-up', version: '0.1.0', enabled: true }
+  ])
+  watch(config.apps)
+}
+
+function shutdown() {
+  stopSource?.()
+  session?.stop()
+  stopSource = null
+  session = null
+  watchedApps = ''
+}
+
+DeskThing.on(DESKTHING_EVENTS.START, start)
+DeskThing.on(DESKTHING_EVENTS.STOP, async () => shutdown())
+DeskThing.on(DESKTHING_EVENTS.PURGE, async () => shutdown())
+
+DeskThing.on(DESKTHING_EVENTS.SETTINGS, (e) => {
+  if (!session) return
+  const config = readConfig((e as Message).payload as AppSettings)
+  session.setConfig(config)
+  watch(config.apps)
+})
+
+DeskThing.on(DESKTHING_EVENTS.CLIENT_STATUS, (e) => {
+  if ((e as Message).request === 'closed') session?.closed()
+})
+
+DeskThing.on(DESKTHING_EVENTS.ACTION, (e) => {
+  const id = ((e as Message).payload as { id?: string } | undefined)?.id
+  if (id === 'dismiss') session?.dismiss()
+  if (id === 'clear') session?.clear()
+  if (id === 'test') sendTest()
+})
+
+DeskThing.on(HELLO, (e) => {
+  session?.hello()
+  if ((e as Message).request === 'fresh') session?.resend()
+})
+DeskThing.on(DISMISS, () => session?.dismiss())
+DeskThing.on(CLEAR, () => session?.clear())
+DeskThing.on(TEST, () => sendTest())
+
+// The device knows which apps are installed; offer them all as places to return to.
+DeskThing.on(APP_LIST, (e) => {
+  const apps = (e as Message).payload as { name: string; label: string }[]
+  if (!Array.isArray(apps)) return
+  const extra = apps
+    .filter((a) => a.name !== SELF && !BUILT_IN_VIEWS.some((v) => v.value === a.name))
+    .map((a) => ({ label: a.label, value: a.name }))
+  const key = JSON.stringify(extra)
+  if (key === knownViews) return
+  knownViews = key
+  void DeskThing.setSettingOptions('returnTo', [...BUILT_IN_VIEWS, ...extra])
+})

@@ -1,0 +1,32 @@
+{
+  "name": "discord-notifications",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "deskthing dev --vite",
+    "dev:ui": "vite",
+    "build": "deskthing package",
+    "typecheck": "tsc -b",
+    "test": "node --experimental-strip-types --no-warnings --test test/*.test.ts",
+    "test:e2e": "node scripts/e2e.mjs",
+    "toast": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/send-toast.ps1",
+    "listen": "powershell -NoProfile -ExecutionPolicy Bypass -File deskthing/bin/toast-listener.ps1"
+  },
+  "dependencies": {
+    "@deskthing/client": "0.11.2",
+    "@deskthing/server": "0.11.6",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@deskthing/cli": "0.11.15",
+    "@deskthing/types": "0.11.18",
+    "@types/node": "^22.10.7",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "typescript": "^5.5.3",
+    "vite": "^5.4.15"
+  }
+}
