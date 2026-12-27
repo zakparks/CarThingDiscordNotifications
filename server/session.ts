@@ -14,10 +14,16 @@ const MAX_ITEMS = 50
 const MAX_QUEUE = 5
 /** If the device hasn't shown our app this long after we asked, give up on the pop-up */
 export const OPEN_TIMEOUT_MS = 15000
+/** How long the page has to answer a check before we believe it closed */
+export const CHECK_TIMEOUT_MS = 2000
 
 type Deps = {
   send: (state: ViewState) => void
   switchView: (view: string) => void
+  /** Ask the page to say HELLO */
+  check: () => void
+  /** Our app really left the screen */
+  onClosed: () => void
   /** Our own view name */
   self: string
   now?: () => number
@@ -32,7 +38,10 @@ export class Session {
   private queue: Notice[] = []
   private popup: Notice | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
+  private closeTimer: ReturnType<typeof setTimeout> | null = null
   private lastHello = -Infinity
+  /** We asked for the screen and the page hasn't loaded yet */
+  private opening = false
   /** True when we took over the screen, so we owe the user their previous view */
   private tookOver = false
   private problem: string | null = null
@@ -76,18 +85,36 @@ export class Session {
   /** Our app is on screen (sent on load and then repeatedly) */
   hello() {
     const wasOnScreen = this.onScreen
+    this.opening = false
+    this.cancelClose()
     this.lastHello = this.now()
     if (!this.popup && this.queue.length) return this.showNext()
     if (!wasOnScreen) this.push()
   }
 
-  /** Our app left the screen */
-  closed() {
+  /**
+   * DeskThing says our app closed. It also says so whenever its app tray or another shell
+   * preference changes, so ask the page before believing it.
+   */
+  maybeClosed() {
+    if (this.opening || this.closeTimer) return
+    this.closeTimer = setTimeout(() => this.closed(), CHECK_TIMEOUT_MS)
+    this.deps.check()
+  }
+
+  private cancelClose() {
+    if (this.closeTimer) clearTimeout(this.closeTimer)
+    this.closeTimer = null
+  }
+
+  private closed() {
+    this.closeTimer = null
     this.lastHello = -Infinity
     this.tookOver = false
     this.popup = null
     this.queue = []
     this.clearTimer()
+    this.deps.onClosed()
   }
 
   /** The user opened our app's page fresh and needs the whole state */
@@ -99,22 +126,35 @@ export class Session {
     if (this.popup) this.showNext()
   }
 
+  /** The user is looking at the message: no timeout, no going back, no further pop-ups from this burst */
+  engage() {
+    this.clearTimer()
+    this.popup = null
+    this.queue = []
+    this.tookOver = false
+    this.push()
+  }
+
   clear() {
     this.items = []
     this.push()
   }
 
   stop() {
+    this.cancelClose()
     this.clearTimer()
   }
 
   private takeOver() {
     if (this.tookOver) return
     this.tookOver = true
+    this.opening = true
+    this.cancelClose()
     this.deps.switchView(this.deps.self)
     this.setTimer(() => {
       this.queue = []
       this.tookOver = false
+      this.opening = false
     }, OPEN_TIMEOUT_MS)
   }
 

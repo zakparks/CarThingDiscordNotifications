@@ -19,6 +19,9 @@ const views = []
 let settings
 let last = null
 let beat
+let onPage = false
+let mini = null
+const falseClose = () => toApp({ type: 'client_status', request: 'closed', payload: {} })
 
 worker.on('error', (e) => { console.error(e); process.exit(1) })
 worker.on('message', (m) => {
@@ -33,7 +36,15 @@ worker.on('message', (m) => {
   } else if (d.type === 'send') {
     const p = d.payload
     if (p.app === 'client') {
+      if (p.payload.miniplayer) {
+        mini = p.payload.miniplayer.visible
+        log('media controls', mini ? 'shown' : 'hidden')
+        assert.ok(!p.payload.currentView, 'sending currentView would open the app tray')
+        return falseClose() // the real shell reports this for any preference change
+      }
       const view = p.payload.currentView.name
+      onPage = view === 'discord-notifications'
+      setTimeout(() => onPage && falseClose(), 200) // the app tray opening
       views.push(view)
       log('device view ->', view)
       clearInterval(beat)
@@ -44,6 +55,8 @@ worker.on('message', (m) => {
           beat = setInterval(() => toApp({ type: 'hello', payload: { version } }), 4000)
         }, 800)
       } else toApp({ type: 'client_status', request: 'closed', payload: {} })
+    } else if (p.type === 'check') {
+      if (onPage) toApp({ type: 'hello', payload: { version } })
     } else if (p.type === 'state') {
       last = p.payload
       if (last.problem) log('problem:', last.problem)
@@ -78,6 +91,18 @@ try {
   toApp({ type: 'hello' })
   await until('old page to be reloaded', () => views.length === 2)
   assert.deepEqual(views, ['dashboard', 'discord-notifications'])
+
+  // An open image hides the media controls until the page really closes.
+  await until('page to load', () => beat && onPage)
+  await new Promise((r) => setTimeout(r, 1500))
+  toApp({ type: 'hide-controls', payload: { hide: true } })
+  await until('controls to hide', () => mini === false)
+  await new Promise((r) => setTimeout(r, 5000))
+  assert.equal(mini, false, 'controls came back while the image was open')
+  onPage = false
+  clearInterval(beat)
+  falseClose()
+  await until('controls to return', () => mini === true, 4000)
   log('PASS')
 } catch (e) {
   console.error('FAIL', e.message)

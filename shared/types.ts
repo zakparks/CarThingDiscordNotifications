@@ -28,11 +28,17 @@ export type ViewState = {
 /** Message types, device -> server */
 export const HELLO = 'hello'
 export const DISMISS = 'dismiss'
+/** The user opened something from the pop-up, so stay here instead of going back */
+export const ENGAGE = 'engage'
+/** Payload true hides DeskThing's media controls, false brings them back */
+export const HIDE_CONTROLS = 'hide-controls'
 export const CLEAR = 'clear'
 export const TEST = 'test'
 export const APP_LIST = 'app-list'
 /** Message type, server -> device */
 export const STATE = 'state'
+/** Asks the page to answer with HELLO, to find out whether it is still open */
+export const CHECK = 'check'
 
 /** The device repeats HELLO this often so the server knows our app is on screen */
 export const HELLO_INTERVAL_MS = 4000

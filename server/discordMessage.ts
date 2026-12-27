@@ -26,7 +26,7 @@ type RpcAttachment = {
 }
 
 const MAX_IMAGES = 4
-const BOX = { width: 720, height: 400 }
+const BOX = { width: 800, height: 480 }
 const IMAGE_HOSTS = /(^|\.)(discordapp\.com|discordapp\.net|discord\.com)$/
 
 /** Only Discord's own hosts: the PC fetches these, so a message must not be able to point it elsewhere. */

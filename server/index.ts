@@ -8,7 +8,7 @@ import {
   type SettingOption
 } from '@deskthing/types'
 import manifest from '../deskthing/manifest.json'
-import { APP_LIST, CLEAR, DISMISS, HELLO, STATE, TEST } from '../shared/types.ts'
+import { APP_LIST, CHECK, CLEAR, DISMISS, ENGAGE, HELLO, HIDE_CONTROLS, STATE, TEST } from '../shared/types.ts'
 import { Session, STAY, type Config } from './session.ts'
 import { startDiscordRpc } from './discordRpc.ts'
 import { startToastSource } from './toastSource.ts'
@@ -95,14 +95,31 @@ let watchedApps = ''
 let knownViews = ''
 
 /** Addresses the device's shell rather than our page. Its CONFIG handler merges this into its preferences. */
+const asView = (name: string) => ({ name, enabled: true, running: true, timeStarted: 0, prefIndex: 0 })
+
 function switchView(name: string) {
   DeskThing.send({
     app: 'client',
     type: 'configuration',
     request: 'set',
-    payload: {
-      currentView: { name, enabled: true, running: true, timeStarted: 0, prefIndex: 0 }
-    }
+    payload: { currentView: asView(name) }
+  })
+}
+
+/**
+ * DeskThing draws its media controls outside our page. The page only asks to hide them when they are
+ * showing, so putting them back means visible and open. Don't include currentView here: a new
+ * currentView object makes the shell drop down its app tray, even when the view is the same.
+ */
+let controlsHidden = false
+function hideControls(hide: boolean) {
+  if (hide === controlsHidden) return
+  controlsHidden = hide
+  DeskThing.send({
+    app: 'client',
+    type: 'configuration',
+    request: 'set',
+    payload: { miniplayer: { state: 'peek', visible: !hide, position: 'bottom' } }
   })
 }
 
@@ -158,6 +175,8 @@ const start = async () => {
   session = new Session(config, {
     self: SELF,
     switchView,
+    check: () => DeskThing.send({ type: CHECK }),
+    onClosed: () => hideControls(false),
     send: (payload) => DeskThing.send({ type: STATE, payload })
   })
   DeskThing.initActions([
@@ -177,6 +196,7 @@ const start = async () => {
 }
 
 function shutdown() {
+  hideControls(false)
   stopRpc?.()
   stopRpc = null
   rpcLive = false
@@ -199,7 +219,7 @@ DeskThing.on(DESKTHING_EVENTS.SETTINGS, (e) => {
 })
 
 DeskThing.on(DESKTHING_EVENTS.CLIENT_STATUS, (e) => {
-  if ((e as Message).request === 'closed') session?.closed()
+  if ((e as Message).request === 'closed') session?.maybeClosed()
 })
 
 DeskThing.on(DESKTHING_EVENTS.ACTION, (e) => {
@@ -215,6 +235,13 @@ DeskThing.on(HELLO, (e) => {
   if ((e as Message).request === 'fresh') session?.resend()
 })
 DeskThing.on(DISMISS, () => session?.dismiss())
+DeskThing.on(ENGAGE, () => session?.engage())
+DeskThing.on(HIDE_CONTROLS, (e) => {
+  const { hide, recover } = ((e as Message).payload ?? {}) as { hide?: boolean; recover?: boolean }
+  // After a crash we no longer know that we hid them, but the page does.
+  if (recover) controlsHidden = true
+  hideControls(Boolean(hide))
+})
 DeskThing.on(CLEAR, () => session?.clear())
 DeskThing.on(TEST, () => sendTest())
 

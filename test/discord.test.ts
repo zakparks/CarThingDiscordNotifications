@@ -28,9 +28,9 @@ test('a photo is requested at screen size, keeps its signature, and hides the fi
   const n = noticeFromRpc({ title: 'Ann', body: 'cat.jpg', message: { id: '9', content: '', attachments: [photo] } })
   assert.equal(n.body, '')
   const image = n.images![0]
-  assert.deepEqual([image.width, image.height], [531, 400])
+  assert.deepEqual([image.width, image.height], [638, 480])
   const q = new URL(image.url).searchParams
-  assert.deepEqual([q.get('hm'), q.get('width'), q.get('format')], ['c', '531', 'webp'])
+  assert.deepEqual([q.get('hm'), q.get('width'), q.get('format')], ['c', '638', 'webp'])
 })
 
 test('spoiler images, other files and foreign hosts are not fetched', () => {

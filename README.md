@@ -37,6 +37,8 @@ Discord must have desktop notifications on. Discord doesn't raise a notification
 ## On the device
 
 - Tap the pop-up, press the dial, or press the back button to dismiss it.
+- Tap an image in a pop-up to fill the screen with it. Tap anywhere to close it to the message list.
+- Tap a message in the list to open it, and tap again to return to the list.
 - The dial scrolls the message list.
 - "Dismiss pop-up", "Clear messages" and "Send test pop-up" can be mapped to buttons in DeskThing.
 
@@ -58,6 +60,8 @@ Discord must have desktop notifications on. Discord doesn't raise a notification
 - **RPC works for an unapproved app's owner.** Discord documents `rpc.notifications.read` as partner-only, but it was granted here. If the same Discord app is also used by DeskThing's official Discord app, the token carries that app's voice, video and screen share scopes too.
 - **DeskThing has no pop-up overlay for apps.** The client's notification overlay is an empty stub, and messages reach only the app on screen. This app instead sends the client a `configuration` message with a new `currentView`. That is not a documented app API, so a DeskThing update could break it.
 - **Updates don't reload an open page.** The device keeps running the old page if it was on screen, so the page reports its version and the server reloads it on a mismatch.
+- **The media controls are outside the app's page.** To show an image over them, the app hides them through the same `configuration` message, then restores them.
+- **DeskThing reports "closed" when the app is still open.** Any change to the client's preferences, including its app tray sliding in or out, does this. The server asks the page before believing it.
 - **Apps can't see the previous view.** DeskThing reports only when this app itself opens or closes, which is why the return view is a setting.
 - **Apps start with almost no environment variables.** PowerShell needs `SystemRoot` and `PATH`, so `toastSource.ts` supplies them.
 - **The Car Thing runs an old browser** (the CLI targets Chrome 69). Avoid newer CSS such as flex `gap`.

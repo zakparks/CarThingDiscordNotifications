@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, mock, test } from 'node:test'
-import { OPEN_TIMEOUT_MS, STAY, Session, type Config } from '../server/session.ts'
+import { CHECK_TIMEOUT_MS, OPEN_TIMEOUT_MS, STAY, Session, type Config } from '../server/session.ts'
 import { toNotice } from '../server/toastSource.ts'
 import type { Notice, ViewState } from '../shared/types.ts'
 
@@ -12,11 +12,12 @@ const note = (id: string): Notice => ({ id, app: 'Discord', title: `T${id}`, bod
 function setup(over: Partial<Config> = {}) {
   const sent: ViewState[] = []
   const views: string[] = []
+  const calls: string[] = []
   const s = new Session(
     { popups: true, popupSeconds: 5, returnTo: 'audio', hideText: false, ...over },
-    { self: 'me', send: (v) => sent.push(v), switchView: (v) => views.push(v) }
+    { self: 'me', check: () => calls.push('check'), onClosed: () => calls.push('closed'), send: (v) => sent.push(v), switchView: (v) => views.push(v) }
   )
-  return { s, views, sent, last: () => sent[sent.length - 1] }
+  return { s, views, sent, calls, last: () => sent[sent.length - 1] }
 }
 
 test('takes over the screen, shows the pop-up, then goes back', () => {
@@ -58,9 +59,33 @@ test('does not pull the user back if they navigate away mid pop-up', () => {
   const { s, views } = setup()
   s.add(note('1'))
   s.hello()
-  s.closed()
+  s.maybeClosed()
   mock.timers.tick(60_000)
   assert.deepEqual(views, ['me'])
+})
+
+test('a false "closed" from DeskThing does not disturb a pop-up', () => {
+  const { s, views, last, calls } = setup()
+  s.add(note('1'))
+  s.maybeClosed() // the app tray opens while our page is still loading
+  mock.timers.tick(CHECK_TIMEOUT_MS)
+  s.hello()
+  assert.equal(last().popup?.id, '1')
+  s.maybeClosed()
+  assert.deepEqual(calls, ['check'])
+  s.hello() // the page answers
+  mock.timers.tick(CHECK_TIMEOUT_MS)
+  assert.deepEqual(calls, ['check'])
+  mock.timers.tick(3000)
+  assert.deepEqual(views, ['me', 'audio'])
+})
+
+test('a real close is noticed when the page does not answer', () => {
+  const { s, calls } = setup()
+  s.hello()
+  s.maybeClosed()
+  mock.timers.tick(CHECK_TIMEOUT_MS)
+  assert.deepEqual(calls, ['check', 'closed'])
 })
 
 test('drops the pop-up if the device never opens, and recovers for the next one', () => {
@@ -92,6 +117,18 @@ test('STAY keeps our app open; hideText never sends the message', () => {
   s.dismiss()
   assert.deepEqual(views, ['me'])
   assert.ok(!JSON.stringify(sent).includes('B1'))
+})
+
+test('engaging with a pop-up cancels the timeout, the queue and the return', () => {
+  const { s, views, last } = setup()
+  s.add(note('1'))
+  s.add(note('2'))
+  s.hello()
+  s.engage()
+  mock.timers.tick(60_000)
+  assert.equal(last().popup, null)
+  assert.equal(last().items.length, 2)
+  assert.deepEqual(views, ['me'])
 })
 
 test('maps toast text to title and body', () => {
