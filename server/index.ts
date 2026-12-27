@@ -18,11 +18,12 @@ const DeskThing = createDeskThing<Message, Message>()
 
 const SELF = manifest.id
 const here = path.dirname(fileURLToPath(import.meta.url))
-const SCRIPT = path.join('bin', 'toast-listener.ps1')
-const SCRIPT_PATHS = [
-  path.join(here, '..', SCRIPT), // installed: <app>/server/index.js
-  path.join(process.cwd(), 'deskthing', SCRIPT) // `npm run dev`
+const bundled = (file: string) => [
+  path.join(here, '..', 'bin', file), // installed: <app>/server/index.js
+  path.join(process.cwd(), 'deskthing', 'bin', file) // `npm run dev`
 ]
+const SCRIPT_PATHS = bundled('toast-listener.ps1')
+const ENV_TEMPLATES = bundled('discord.env.example')
 
 const BUILT_IN_VIEWS: SettingOption[] = [
   { label: 'Stay on Discord Notifications', value: STAY },
@@ -185,7 +186,7 @@ const start = async () => {
     { id: 'test', name: 'Send test pop-up', version: manifest.version, enabled: true, icon: SELF }
   ])
   watch(config.apps)
-  stopRpc = startDiscordRpc({
+  stopRpc = startDiscordRpc(ENV_TEMPLATES, {
     onNotice: (notice) => session?.add(notice),
     onLive: (live) => {
       rpcLive = live

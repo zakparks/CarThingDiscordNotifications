@@ -7,7 +7,7 @@ import net from 'node:net'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 
-// Outside the project, because the project folder is synced by OneDrive.
+// Outside the project, so secrets can't be committed or synced with it.
 const DIR = path.join(process.env.LOCALAPPDATA, 'deskthing-discord-notifications')
 const ENV_FILE = path.join(DIR, 'discord.env')
 const TOKEN_FILE = path.join(DIR, 'token.json')

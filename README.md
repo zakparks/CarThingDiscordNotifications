@@ -1,67 +1,110 @@
 # Discord Notifications for DeskThing
 
-Pops up Discord DMs, mentions and messages on a Spotify Car Thing running DeskThing 0.11. Windows only.
-See [PRIMER.md](PRIMER.md) for the background.
+Pops up Discord DMs, mentions and messages on a Spotify Car Thing running [DeskThing](https://deskthing.app/), with pictures, custom emoji and avatars.
 
-## How it works
+**[Download the latest release](https://github.com/zakparks/CarThingDiscordNotifications/releases/latest)**
 
-Messages come from one of two sources:
+## What you need
 
-- **Discord RPC** (main, optional): the Discord desktop app sends each notification over a local pipe, with images, custom emoji and avatars. See `server/discordRpc.ts` and `server/discordMessage.ts`.
-- **Windows notifications** (backup): `deskthing/bin/toast-listener.ps1` reads Discord's toasts, which are text only. Used whenever RPC isn't set up or isn't connected.
-
-`server/session.ts` decides what is on screen. For a pop-up it switches the Car Thing to this app, waits for the page to load, shows the message, then switches to the configured view. `src/` is the page on the Car Thing. It has no internet access, so images load through DeskThing's proxy on the PC, and only from Discord's own hosts.
-
-Messages are kept in memory and never written to disk by this app.
+- A Windows PC. Tested on Windows 11 only.
+- A Car Thing already connected to DeskThing 0.11 or later. If yours isn't set up yet, start with the [Car Thing wiki](https://carthing.wiki/first-steps/flashing/).
+- The Discord desktop app, with desktop notifications turned on in Discord's settings.
 
 ## Install
 
-1. `npm install`, then `npm run build`.
-2. In DeskThing: Downloads > Upload App, and pick the zip in `dist/`.
-3. In the app's settings, set "After a pop-up, go to" to the view you normally use.
+1. From the [latest release](https://github.com/zakparks/CarThingDiscordNotifications/releases/latest), download `discord-notifications-v<version>.zip`. Don't unzip it.
+2. In DeskThing, go to **Downloads > Upload App** and pick the zip.
+3. Open the app's settings and set **After a pop-up, go to** to the view you normally use.
+4. Open Discord Notifications on the Car Thing and tap **Send a test**.
 
-## Set up Discord RPC
+You now have text-only notifications, read from Windows. For pictures, custom emoji and avatars, continue below.
 
-1. Create an app in the [Discord Developer Portal](https://discord.com/developers/applications). On its OAuth2 page, add the redirect `http://localhost`.
-2. Create `%LOCALAPPDATA%\deskthing-discord-notifications\discord.env`:
+## Turn on pictures, emoji and avatars
+
+This connects to the Discord app on your PC. Discord only allows it for a Discord app's owner and testers, so you need to create your own. It's free and needs no bot.
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), select **New Application** and give it any name.
+2. On its **OAuth2** page, add the redirect `http://localhost` and save. No port is needed.
+3. On the same page, copy the **Client ID**, then reset and copy the **Client Secret**.
+4. Press <kbd>Win</kbd>+<kbd>R</kbd> and run:
    ```
-   CLIENT_ID=...
-   CLIENT_SECRET=...
+   notepad %LOCALAPPDATA%\deskthing-discord-notifications\discord.env
    ```
-3. Restart the app in DeskThing and approve the prompt in Discord. The sign-in is saved beside `discord.env` and renews itself.
+   The app creates this file, with blanks to fill in, the first time it runs.
+5. Paste your values straight after the equals signs, then save:
+   ```
+   CLIENT_ID=your client ID
+   CLIENT_SECRET=your client secret
+   ```
+6. Restart Discord Notifications in DeskThing, then approve the prompt that appears in Discord.
 
-These are not DeskThing settings because DeskThing sends app settings to every connected device. Discord limits RPC to the app's owner and testers, so each user needs their own Discord app.
+If the file isn't there, download `discord.env.example` from the release, put it in that folder and rename it to `discord.env`.
 
-Discord must have desktop notifications on. Discord doesn't raise a notification for the channel you are looking at.
+Treat the client secret like a password. The app keeps it, and your Discord sign-in (`token.json`), in that folder on your PC. They aren't DeskThing settings because DeskThing sends app settings to every connected device.
 
-## On the device
+## On the Car Thing
 
-- Tap the pop-up, press the dial, or press the back button to dismiss it.
-- Tap an image in a pop-up to fill the screen with it. Tap anywhere to close it to the message list.
-- Tap a message in the list to open it, and tap again to return to the list.
-- The dial scrolls the message list.
-- "Dismiss pop-up", "Clear messages" and "Send test pop-up" can be mapped to buttons in DeskThing.
+- Tap a pop-up, press the dial, or press the back button to dismiss it.
+- Tap a picture in a pop-up to fill the screen. Tap again to go to the message list.
+- Tap a message in the list to open it. Tap again to return to the list.
+- Turn the dial to scroll the list.
+- In DeskThing, you can map buttons to "Dismiss pop-up", "Clear messages" and "Send test pop-up".
 
-## Testing
+## Troubleshooting
 
-| Command | What it checks |
+| Problem | Try this |
 |---|---|
-| `npm test` | Pop-up, queue and return logic |
-| `npm run test:e2e` | The built server, with a real Windows toast and a simulated device (build first) |
-| `npm run toast` | Shows a toast as "Windows PowerShell". Add that name to "Windows apps to show" to see it on the device |
-| `npm run rpc:check` | Discord is running and accepts the client ID |
-| `npm run rpc:probe` | Prints the structure of incoming RPC notifications, without names or text |
+| Nothing pops up | Check that Discord shows its own desktop notification. It doesn't for the channel you're looking at. |
+| The app says Windows is blocking access | Open Windows **Settings > Privacy & security > Notifications** and allow desktop apps. |
+| Messages are text only | Check `discord.env`, make sure Discord is running, then restart the app in DeskThing. Its log lines start with `Discord RPC:`. |
+| You declined or missed the Discord prompt | Restart the app in DeskThing to be asked again. |
+| The wrong screen appears after a pop-up | Change **After a pop-up, go to** in the app's settings. |
+
+DeskThing's top menu drops down for about 3 seconds when a pop-up appears. That comes from DeskThing, and this app can't currently prevent it.
+
+## Privacy
+
+Messages are kept in memory and never written to disk by this app. It contacts only Discord, and pictures load only from Discord's own servers, through DeskThing on your PC. **Hide message text** in the settings shows who a message is from without what it says.
+
+## Development
+
+Needs Node.js 22.
+
+```
+npm install
+npm run build
+```
+
+The installable zip is written to `dist/`.
+
+| Command | What it does |
+|---|---|
+| `npm test` | Unit tests |
+| `npm run typecheck` | TypeScript checks |
+| `npm run test:e2e` | Runs the built server with a real Windows toast and a simulated device (build first) |
+| `npm run toast` | Shows a toast as "Windows PowerShell". Add that name to **Windows apps to show** to see it on the device |
+| `npm run rpc:check` | Checks that Discord is running and accepts your client ID |
+| `npm run rpc:probe` | Prints the structure of incoming notifications, without names or text |
 | `npm run webhook` | Posts a custom emoji and a picture to your own server. Needs `WEBHOOK_URL` and `EMOJI` in `discord.env` |
-| `npm run listen` | Prints matching notifications in the terminal, including their text |
+| `npm run listen` | Prints matching Windows notifications in the terminal, including their text |
 
-## Findings
+### How it works
 
-- **Toasts need no app package.** Microsoft documents the listener for packaged apps, but an ordinary PowerShell process gets `Allowed` on this PC (Windows 11, build 26300) and can read Discord's toasts. The change event isn't used; the script polls every 750 ms.
-- **RPC works for an unapproved app's owner.** Discord documents `rpc.notifications.read` as partner-only, but it was granted here. If the same Discord app is also used by DeskThing's official Discord app, the token carries that app's voice, video and screen share scopes too.
-- **DeskThing has no pop-up overlay for apps.** The client's notification overlay is an empty stub, and messages reach only the app on screen. This app instead sends the client a `configuration` message with a new `currentView`. That is not a documented app API, so a DeskThing update could break it.
-- **Updates don't reload an open page.** The device keeps running the old page if it was on screen, so the page reports its version and the server reloads it on a mismatch.
-- **The media controls are outside the app's page.** To show an image over them, the app hides them through the same `configuration` message, then restores them.
-- **DeskThing reports "closed" when the app is still open.** Any change to the client's preferences, including its app tray sliding in or out, does this. The server asks the page before believing it.
-- **Apps can't see the previous view.** DeskThing reports only when this app itself opens or closes, which is why the return view is a setting.
-- **Apps start with almost no environment variables.** PowerShell needs `SystemRoot` and `PATH`, so `toastSource.ts` supplies them.
+- **Discord RPC** (main): the Discord desktop app sends each notification over a local pipe. See `server/discordRpc.ts` and `server/discordMessage.ts`.
+- **Windows notifications** (backup): `deskthing/bin/toast-listener.ps1` reads Discord's toasts whenever RPC isn't set up or connected.
+- **Pop-ups:** `server/session.ts` switches the Car Thing to this app, waits for the page to load, shows the message, then switches to the configured view.
+- **The page:** `src/` runs on the Car Thing, which has no internet access, so images load through DeskThing's proxy on the PC.
+
+### Findings that may help other DeskThing developers
+
+- **DeskThing has no pop-up overlay for apps.** Messages reach only the app on screen. This app instead sends the client a `configuration` message with a new `currentView`. That isn't a documented app API, so a DeskThing update could break it.
+- **The media controls are outside the app's page.** The app hides and restores them through the same `configuration` message.
+- **DeskThing reports "closed" when the app is still open.** Any change to the client's preferences does this, including its app tray sliding in or out. The server asks the page before believing it.
+- **Apps can't see the previous view,** which is why the return view is a setting.
+- **Updates don't reload an open page.** The page reports its version and the server reloads it on a mismatch.
+- **Apps start with almost no environment variables.** PowerShell needs `SystemRoot` and `PATH`, so `server/toastSource.ts` supplies them.
 - **The Car Thing runs an old browser** (the CLI targets Chrome 69). Avoid newer CSS such as flex `gap`.
+- **Reading toasts needs no app package,** although Microsoft documents the listener for packaged apps. The script polls every 750 ms.
+- **Discord documents `rpc.notifications.read` as partner-only,** but it was granted to an unapproved app's owner. If DeskThing's official Discord app uses the same Discord app, the token carries its voice, video and screen share scopes too.
+
+Not affiliated with Discord, Spotify or DeskThing.

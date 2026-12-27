@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 import { noticeFromRpc, parseContent } from '../server/discordMessage.ts'
-import { encodeFrame, frameReader, parseEnv } from '../server/discordRpc.ts'
+import { createEnvFile, encodeFrame, frameReader, parseEnv } from '../server/discordRpc.ts'
 
 const photo = {
   filename: 'cat.jpg', content_type: 'image/jpeg', width: 4080, height: 3072,
@@ -65,4 +68,19 @@ test('frames survive being split and joined', () => {
 test('env file needs both values', () => {
   assert.equal(parseEnv('CLIENT_ID=1\r\nCLIENT_SECRET=\r\nREDIRECT_URI=http://localhost\r\n'), null)
   assert.deepEqual(parseEnv('CLIENT_ID=1\r\nCLIENT_SECRET=s\r\n'), { id: '1', secret: 's', redirect: 'http://localhost' })
+})
+
+test('a blank env file is created once and never overwritten', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'discord-env-'))
+  try {
+    const file = path.join(dir, 'new', 'discord.env')
+    const template = 'deskthing/bin/discord.env.example'
+    assert.equal(createEnvFile(file, ['missing', template]), true)
+    assert.equal(parseEnv(readFileSync(file, 'utf8')), null)
+    writeFileSync(file, 'CLIENT_ID=mine')
+    assert.equal(createEnvFile(file, [template]), false)
+    assert.equal(readFileSync(file, 'utf8'), 'CLIENT_ID=mine')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

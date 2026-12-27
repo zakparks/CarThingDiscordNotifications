@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
@@ -28,6 +28,15 @@ export function parseEnv(text: string): Credentials | null {
   const id = get('CLIENT_ID')
   const secret = get('CLIENT_SECRET')
   return id && secret ? { id, secret, redirect: get('REDIRECT_URI') || 'http://localhost' } : null
+}
+
+/** Gives new users a blank file to fill in. Never touches an existing one. Returns whether it made one. */
+export function createEnvFile(file: string, templates: string[]): boolean {
+  const template = templates.find((p) => existsSync(p))
+  if (!template || existsSync(file)) return false
+  mkdirSync(path.dirname(file), { recursive: true })
+  copyFileSync(template, file, constants.COPYFILE_EXCL)
+  return true
 }
 
 export function encodeFrame(op: number, data: unknown): Buffer {
@@ -146,9 +155,9 @@ async function requestToken(c: Credentials, grant: Record<string, string>): Prom
 
 /**
  * Receives notifications straight from the Discord desktop app, and keeps reconnecting.
- * Does nothing if discord.env isn't filled in. Returns a stop function.
+ * If discord.env isn't filled in, only makes sure there is a blank one. Returns a stop function.
  */
-export function startDiscordRpc(h: Handlers): () => void {
+export function startDiscordRpc(envTemplates: string[], h: Handlers): () => void {
   let stopped = false
   let connection: RpcConnection | null = null
   let retry: NodeJS.Timeout | null = null
@@ -163,12 +172,17 @@ export function startDiscordRpc(h: Handlers): () => void {
 
   let credentials: Credentials | null = null
   try {
+    createEnvFile(ENV_FILE, envTemplates)
+  } catch (e) {
+    h.log(`couldn't create ${ENV_FILE}: ${(e as Error).message}`)
+  }
+  try {
     credentials = parseEnv(readFileSync(ENV_FILE, 'utf8'))
   } catch {
     // Not set up. Windows notifications still work.
   }
   if (!credentials) {
-    log(`not set up (${ENV_FILE}), using Windows notifications`)
+    log(`not set up (fill in ${ENV_FILE}), using Windows notifications`)
     return () => {}
   }
   const creds = credentials
