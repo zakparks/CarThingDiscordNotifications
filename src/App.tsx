@@ -186,7 +186,7 @@ export default function App() {
       {state.problem && <div className="problem">{state.problem}</div>}
       {state.items.length === 0 ? (
         <div className="empty">
-          <p>No messages yet</p>
+          <p>No new messages</p>
           <button className="action" onClick={() => send(TEST)}>Send a test</button>
         </div>
       ) : (
