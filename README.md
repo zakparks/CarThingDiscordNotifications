@@ -67,6 +67,29 @@ Treat the client secret like a password. The app keeps it, and your Discord sign
 | You declined or missed the Discord prompt | Restart the app in DeskThing to be asked again. |
 | The wrong screen appears after a pop-up | Change **After a pop-up, go to** in the app's settings. |
 
+### No apps on the Car Thing after it restarts
+
+If the Car Thing shows only a clock, or says it's disconnected from the server, its USB connection to DeskThing may not have been set up again after a restart. Try turning on **Auto Config** in DeskThing under **Settings > Device**, then replug the Car Thing.
+
+If that doesn't help, set up the connection yourself in PowerShell. The first command lists your devices:
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Programs\deskthing\resources\win\adb.exe"
+& $adb devices
+```
+
+Put your Car Thing's serial number from that list in place of `YOUR_SERIAL`:
+
+```powershell
+& $adb -s YOUR_SERIAL reverse tcp:8891 tcp:8891
+```
+
+`8891` is DeskThing's default port. If you changed it, use yours in both places.
+
+**Don't run `adb reverse --list`.** On the Car Thing this was tested with, it dropped the USB connection until the device was restarted.
+
+### DeskThing's top menu
+
 DeskThing's top menu drops down for about 3 seconds when a pop-up appears. That comes from DeskThing, and this app can't currently prevent it.
 
 ## Privacy
