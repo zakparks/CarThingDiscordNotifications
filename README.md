@@ -133,6 +133,7 @@ The installable zip is written to `dist/`.
 - **The media controls are outside the app's page.** The app hides and restores them through the same `configuration` message.
 - **DeskThing reports "closed" when the app is still open.** Any change to the client's preferences does this, including its app tray sliding in or out. The server asks the page before believing it.
 - **Apps can't see the previous view,** which is why the return view is a setting.
+- **Tapping an app's page can make the buttons look frozen.** The page then has focus, and DeskThing's client library passes on only key down and up, not the short presses that the top and back buttons are mapped to. The menu opened by the dial also needs real key presses in DeskThing's own page. `src/buttons.ts` sends the missing presses and hands focus back.
 - **Updates don't reload an open page.** The page reports its version and the server reloads it on a mismatch.
 - **Apps start with almost no environment variables.** PowerShell needs `SystemRoot` and `PATH`, so `server/toastSource.ts` supplies them.
 - **The Car Thing runs an old browser** (the CLI targets Chrome 69). Avoid newer CSS such as flex `gap`.

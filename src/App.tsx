@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { createDeskThing } from '@deskthing/client'
+import { useButtons } from './buttons'
 import manifest from '../deskthing/manifest.json'
 import {
   APP_LIST, CHECK, CLEAR, DISMISS, ENGAGE, HELLO, HELLO_INTERVAL_MS, HIDE_CONTROLS, STATE, TEST,
@@ -34,6 +35,8 @@ function Picture(props: { src: string; className: string; alt?: string; onOpen?:
 
 // DeskThing's media controls shrink our page. At full height it is 800x480.
 const controlsShowing = () => window.innerHeight < window.innerWidth * 0.6 - 20
+/** The dial press and the back button */
+const CLOSE_KEYS = ['Enter', 'Escape']
 const HIDDEN_KEY = 'discord-notifications-controls-hidden'
 const setHidden = (hide: boolean, recover = false) => {
   if (hide) localStorage.setItem(HIDDEN_KEY, '1')
@@ -151,33 +154,27 @@ export default function App() {
     }
   }, [])
 
-  // The dial scrolls the list. It arrives as a horizontal wheel event.
-  useEffect(() => {
-    DeskThing.overrideKeys(['wheel'])
-    const onWheel = (e: WheelEvent) => {
-      list.current?.scrollBy({ top: Math.sign(e.deltaX || e.deltaY) * 90 })
-    }
-    document.addEventListener('wheel', onWheel)
-    return () => {
-      document.removeEventListener('wheel', onWheel)
-      DeskThing.restoreKeys(['wheel'])
-    }
-  }, [])
+  const coveredRef = useRef(covered)
+  coveredRef.current = covered
+  useButtons(
+    DeskThing,
+    (code) => coveredRef.current && CLOSE_KEYS.includes(code),
+    (step) => list.current?.scrollBy({ top: step * 90 })
+  )
 
   // While something covers the list, pressing the dial or the back button closes it.
   useEffect(() => {
     if (!covered) return
-    const keys = ['Enter', 'Escape']
-    DeskThing.overrideKeys(keys)
+    DeskThing.overrideKeys(CLOSE_KEYS)
     const onKey = (e: KeyboardEvent) => {
-      if (!keys.includes(e.code)) return
+      if (!CLOSE_KEYS.includes(e.code)) return
       e.preventDefault()
       if (!e.repeat) closeRef.current()
     }
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
-      DeskThing.restoreKeys(keys)
+      DeskThing.restoreKeys(CLOSE_KEYS)
     }
   }, [covered])
 
