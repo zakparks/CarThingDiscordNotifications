@@ -26,6 +26,10 @@ Pops up Discord DMs, mentions and messages on a Spotify Car Thing running [DeskT
 
 You now have text-only notifications, read from Windows. For pictures, custom emoji and avatars, continue below.
 
+### Updating
+
+Stop Discord Notifications in DeskThing first, then upload the new zip the same way. If the app then stays on "Connecting…", DeskThing has lost track of it: fully quit DeskThing on the PC and open it again.
+
 ## Turn on pictures, emoji and avatars
 
 This connects to the Discord app on your PC. Discord only allows it for a Discord app's owner and testers, so you need to create your own. It's free and needs no bot.
