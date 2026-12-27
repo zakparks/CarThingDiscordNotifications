@@ -4,6 +4,13 @@ Pops up Discord DMs, mentions and messages on a Spotify Car Thing running [DeskT
 
 **[Download the latest release](https://github.com/zakparks/CarThingDiscordNotifications/releases/latest)**
 
+| | |
+|---|---|
+| ![Pop-up of a message with a custom emoji and a picture](docs/picture.png) | ![Pop-up of a text message](docs/popup.png) |
+| ![List of recent messages](docs/list.png) | ![A picture filling the screen](docs/fullscreen.png) |
+
+<sub>The app's own page at the Car Thing's 800x480 resolution, with made-up messages. DeskThing's media controls, if you use them, take up the bottom of the screen unless a picture is filling it.</sub>
+
 ## What you need
 
 - A Windows PC. Tested on Windows 11 only.
@@ -86,6 +93,8 @@ The installable zip is written to `dist/`.
 | `npm run rpc:check` | Checks that Discord is running and accepts your client ID |
 | `npm run rpc:probe` | Prints the structure of incoming notifications, without names or text |
 | `npm run webhook` | Posts a custom emoji and a picture to your own server. Needs `WEBHOOK_URL` and `EMOJI` in `discord.env` |
+| `npm run screenshots` | Renders the pictures in this README with Chrome (build first) |
+| `npm run capture` | Saves what the Car Thing is showing to `captures/`, over USB. Add `-- 5` to wait 5 seconds first |
 | `npm run listen` | Prints matching Windows notifications in the terminal, including their text |
 
 ### How it works

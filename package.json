@@ -15,6 +15,8 @@
     "rpc:check": "node scripts/rpc-probe.mjs --check",
     "rpc:probe": "node scripts/rpc-probe.mjs",
     "webhook": "node scripts/webhook-test.mjs",
+    "screenshots": "node scripts/screenshots.mjs",
+    "capture": "node scripts/capture.mjs",
     "listen": "powershell -NoProfile -ExecutionPolicy Bypass -File deskthing/bin/toast-listener.ps1"
   },
   "dependencies": {
