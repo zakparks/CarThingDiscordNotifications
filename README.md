@@ -108,3 +108,7 @@ The installable zip is written to `dist/`.
 - **Discord documents `rpc.notifications.read` as partner-only,** but it was granted to an unapproved app's owner. If DeskThing's official Discord app uses the same Discord app, the token carries its voice, video and screen share scopes too.
 
 Not affiliated with Discord, Spotify or DeskThing.
+
+## License
+
+[MIT](LICENSE)
