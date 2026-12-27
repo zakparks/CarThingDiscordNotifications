@@ -2,7 +2,7 @@
 
 Pops up Discord DMs, mentions and messages on a Spotify Car Thing running [DeskThing](https://deskthing.app/), with pictures, custom emoji and avatars.
 
-**[Download the latest release](https://github.com/zakparks/CarThingDiscordNotifications/releases/latest)**
+**[Install](#install)** · [Latest release](https://github.com/zakparks/CarThingDiscordNotifications/releases/latest)
 
 | | |
 |---|---|
@@ -19,16 +19,30 @@ Pops up Discord DMs, mentions and messages on a Spotify Car Thing running [DeskT
 
 ## Install
 
-1. From the [latest release](https://github.com/zakparks/CarThingDiscordNotifications/releases/latest), download `discord-notifications-v<version>.zip`. Don't unzip it.
-2. In DeskThing, go to **Downloads > Upload App** and pick the zip.
-3. Open the app's settings and set **After a pop-up, go to** to the view you normally use.
-4. Open Discord Notifications on the Car Thing and tap **Send a test**.
+1. In DeskThing, go to **Downloads > Add App**, paste this address and select **Add Repository**:
+   ```
+   https://github.com/zakparks/CarThingDiscordNotifications
+   ```
+2. Close that box and select **Refresh**. Without this, DeskThing may forget the app when it restarts.
+3. On the Discord Notifications card, select **Download Latest**, then **Initialize App**.
+4. Open the app's settings and set **After a pop-up, go to** to the view you normally use.
+5. Open Discord Notifications on the Car Thing and tap **Send a test**.
 
 You now have text-only notifications, read from Windows. For pictures, custom emoji and avatars, continue below.
 
 ### Updating
 
-Stop Discord Notifications in DeskThing first, then upload the new zip the same way. If the app then stays on "Connecting…", DeskThing has lost track of it: fully quit DeskThing on the PC and open it again.
+DeskThing finds new versions but doesn't install them for you. It checks about once a day, when it starts.
+
+1. Stop Discord Notifications in DeskThing.
+2. Under **Downloads**, select **Refresh** to check for a new version right away.
+3. On the Discord Notifications card, select **Download Latest**, then **Initialize App**. Leave **Overwrite Existing App Files?** off to keep your settings.
+
+If the app then stays on "Connecting…", DeskThing has lost track of it: fully quit DeskThing on the PC and open it again.
+
+### Installing from a zip
+
+If adding the repository doesn't work, download `discord-notifications-v<version>.zip` from the [latest release](https://github.com/zakparks/CarThingDiscordNotifications/releases/latest) and don't unzip it. In DeskThing, go to **Downloads > Add App > Upload Local File** and pick the zip. To update, stop the app and do the same with the new zip.
 
 ## Turn on pictures, emoji and avatars
 
@@ -109,7 +123,7 @@ npm install
 npm run build
 ```
 
-The installable zip is written to `dist/`.
+The installable zip is written to `dist/`, along with `latest.json`. Attach both to each GitHub release: DeskThing reads `latest.json` to find the new version.
 
 | Command | What it does |
 |---|---|
