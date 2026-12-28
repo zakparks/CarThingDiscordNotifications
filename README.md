@@ -2,6 +2,8 @@
 
 Pops up Discord DMs, mentions and messages on a Spotify Car Thing running [DeskThing](https://deskthing.app/), with pictures, custom emoji and avatars.
 
+> **Moved to BridgeThing?** Use [Discord Notifications for BridgeThing](https://github.com/zakparks/BridgeThingDiscordNotifications) instead. New work happens there. This DeskThing version still works, but isn't actively developed.
+
 **[Install](#install)** · [Latest release](https://github.com/zakparks/CarThingDiscordNotifications/releases/latest)
 
 | | |
